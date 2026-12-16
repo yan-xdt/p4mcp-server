@@ -1408,7 +1408,7 @@ payload by itself.
   - `branch` - Branch spec for integrate/populate (-b flag)
   - `file_paths` - File paths for propagation
   - `preview` - Preview only, no changes (-n flag)
-  - `force` - Force operation (-f flag)
+  - `force` - Force stream flow for copy/merge (-F); force integration history or populate behavior for integrate/populate (-f)
   - `reverse` - Reverse direction (-r flag)
   - `max_files` - Limit files processed (-m flag)
   - `quiet` - Suppress informational messages (-q flag)
@@ -1421,6 +1421,7 @@ payload by itself.
   - `workspace` - Workspace name for switch
   - `workspace_name`, `root`, `host`, `alt_roots` - Workspace creation parameters
 - **Safety**: Stream existence validation, locked stream detection, bound workspace warnings, open file checks for view-affecting changes
+- **Copy/merge preparation**: Both operations use the existing client view and have table. Preview runs with `-n`; mapping and sync-state errors are returned for investigation before propagation.
 - **Use cases**: Stream creation and management, branch propagation (merge/copy/integrate), spec conflict resolution, workspace provisioning
 
 </details>

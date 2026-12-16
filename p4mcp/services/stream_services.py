@@ -956,30 +956,9 @@ class StreamServices:
                             "message": f"Stream '{stream}' does not exist"
                         }
                     
-                    # Refresh workspace view: re-save the client spec so the
-                    # server regenerates the view mapping from the stream.
-                    # This is critical when the workspace was switched to a
-                    # different stream (vs. originally created for it).
-                    try:
-                        p4.save_client(ws_spec[0])
-                    except P4Exception:
-                        pass  # best-effort; view may already be current
-                    
-                    # Ensure the have-table is populated.  Stream-aware
-                    # commands (copy/merge) need the intersection of the
-                    # client view and the branch view, which requires a
-                    # non-empty have-table.  A bare 'sync -k' marks all
-                    # head revisions as "have" without transferring content.
-                    try:
-                        have = p4.run("have", "-m1", f"{current_stream}/...")
-                    except P4Exception:
-                        have = []
-                    if not have:
-                        try:
-                            p4.run("sync", "-k", f"{current_stream}/...")
-                        except P4Exception:
-                            pass  # best-effort
-                
+                # Let P4 validate the existing view and sync state. Re-saving
+                # the client or filling its have table would introduce writes
+                # during previews and could claim content absent from disk.
                 args = ["copy"]
                 
                 # Add preview flag
@@ -1045,9 +1024,8 @@ class StreamServices:
                         "message": error_str,
                         "hint": (
                             f"'p4 copy -S' could not find overlapping files in the client and branch views{ws_info}. "
-                            "This often happens when the workspace was switched to a stream rather than "
-                            "originally created for it. Workaround: use the 'integrate' action with "
-                            "stream and reverse flags instead, which is more permissive about view mapping."
+                            "Inspect the workspace stream/view, source and parent paths, "
+                            "and local sync state before retrying."
                         )
                     }
                 return {"status": "error", "message": error_str}
@@ -1128,23 +1106,8 @@ class StreamServices:
                                 "message": f"Parent override stream '{parent_stream}' does not exist"
                             }
                     
-                    # Refresh workspace view (see copy_stream for rationale)
-                    try:
-                        p4.save_client(ws_spec[0])
-                    except P4Exception:
-                        pass
-                    
-                    # Ensure have-table is populated for stream-aware merge
-                    try:
-                        have = p4.run("have", "-m1", f"{current_stream}/...")
-                    except P4Exception:
-                        have = []
-                    if not have:
-                        try:
-                            p4.run("sync", "-k", f"{current_stream}/...")
-                        except P4Exception:
-                            pass
-                
+                # Preserve the workspace view and have table; preparation
+                # failures must be reported by the requested merge itself.
                 args = ["merge"]
                 
                 # Add preview flag
@@ -1217,9 +1180,8 @@ class StreamServices:
                         "message": error_str,
                         "hint": (
                             f"'p4 merge -S' could not find overlapping files in the client and branch views{ws_info}. "
-                            "This often happens when the workspace was switched to a stream rather than "
-                            "originally created for it. Workaround: use the 'integrate' action with "
-                            "stream and reverse flags instead, which is more permissive about view mapping."
+                            "Inspect the workspace stream/view, source and parent paths, "
+                            "and local sync state before retrying."
                         )
                     }
                 return {"status": "error", "message": error_str}

@@ -211,6 +211,7 @@ class FileServices:
     async def diff_files(self, file1: str, file2: str, diff2: bool) -> dict:
         """Diff two files in the depot or between depot and local"""
         async with self.connection_manager.get_connection() as p4:
+            previous_tagged = p4.tagged
             try:
                 p4.tagged = False
                 if diff2:
@@ -218,11 +219,12 @@ class FileServices:
                 else:
                     # If diff2 is False, one of the files is local
                     diff_result = p4.run("diff", file1, file2)
-                p4.tagged = True
                 return {"status": "success", "message": diff_result}
             except P4Exception as e:
                 logger.error(f"P4Error: Failed to diff files '{file1}' and '{file2}': {e}")
                 return {"status": "error", "message": str(e)}
+            finally:
+                p4.tagged = previous_tagged
 
     async def get_file_annotations(self, file_path: str) -> List[Dict[str, Any]]:
         """Get annotations for a file in the depot"""
@@ -271,10 +273,12 @@ class FileServices:
                 args.extend(["-e", pattern, depot_path])
 
                 saved_exception_level = p4.exception_level
-                p4.exception_level = 0
-                result = p4.run(*args)
-                errors = list(p4.errors)
-                p4.exception_level = saved_exception_level
+                try:
+                    p4.exception_level = 0
+                    result = p4.run(*args)
+                    errors = list(p4.errors)
+                finally:
+                    p4.exception_level = saved_exception_level
 
                 real_errors = [e for e in errors if "maximum line length" not in e]
                 if real_errors:
